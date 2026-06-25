@@ -277,5 +277,16 @@ mmd_bone_group = [
             "_shadow_左肩C",
             "_shadow_右肩C"
         ]
-    }    
+    }
+]
+
+# Per-side MMD finger connection chains (joint-name suffixes, no 左/右 prefix).
+# Single source for align.py (root-direction alignment, uses node 0→1) and
+# complete.py (tail-to-next connection, derives the 10 left/right chains).
+FINGER_CHAINS = [
+    ("親指０", "親指１", "親指２"),
+    ("人指１", "人指２", "人指３"),
+    ("中指１", "中指２", "中指３"),
+    ("薬指１", "薬指２", "薬指３"),
+    ("小指１", "小指２", "小指３"),
 ]

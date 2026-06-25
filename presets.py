@@ -8,6 +8,16 @@ import bpy
 import os
 import json
 
+from . import bone_utils
+
+
+PRESETS_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "presets")
+
+
+def preset_path(name):
+    """Absolute path to a file under the bundled presets/ directory."""
+    return os.path.join(PRESETS_DIR, name)
+
 
 _finger_bone_props = [
     ('left_thumb_0', 'left_thumb_1', 'left_thumb_2'),
@@ -180,10 +190,9 @@ class OBJECT_OT_fill_from_selection_specific(bpy.types.Operator):
     bone_property: bpy.props.StringProperty(name="Bone Property")  # type: ignore
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "未选择骨架对象")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
         scene = context.scene
         mode = context.mode
         if mode == 'POSE':
@@ -281,10 +290,9 @@ class OBJECT_OT_load_preset(bpy.types.Operator):
     preset_name: bpy.props.StringProperty()  # type: ignore
 
     def execute(self, context):
-        presets_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "presets")
-        preset_path = os.path.join(presets_dir, f"{self.preset_name}.json")
-        if os.path.exists(preset_path):
-            with open(preset_path, 'r', encoding='utf-8') as f:
+        path = preset_path(f"{self.preset_name}.json")
+        if os.path.exists(path):
+            with open(path, 'r', encoding='utf-8') as f:
                 preset_data = json.load(f)
             for prop_name, bone_name in preset_data.items():
                 if hasattr(context.scene, prop_name):

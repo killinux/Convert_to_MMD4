@@ -1,8 +1,8 @@
 """Step 0 — auto-identify skeleton bone roles by topology + geometry (no presets)."""
 
 import bpy
-from collections import Counter
 
+from .. import bone_utils
 from ..skeleton_identifier import identify_skeleton, clear_cache
 from ..helper_classifier import classify_helpers
 from ..bone_map_and_group import mmd_bone_map
@@ -16,10 +16,9 @@ class OBJECT_OT_auto_identify_skeleton(bpy.types.Operator):
     bl_description = "分析骨架拓扑与几何，自动填充各 MMD 骨骼槽位（无需预设）"
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "未选择骨架对象")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         clear_cache()
         mapping = identify_skeleton(obj.data)

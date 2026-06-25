@@ -14,10 +14,10 @@ same weight — just routed to two bones by position instead of one. The harder
 
 import bpy
 
-from .common import skinned_meshes
-from ...skeleton_identifier import identify_skeleton
+from ... import bone_utils
+from .common import skinned_meshes, ensure_vgroup, WEIGHT_EPS
+from ...skeleton_identifier import identify_skeleton, clear_cache
 from ...helper_classifier import classify_helpers
-from ...skeleton_identifier import clear_cache
 
 
 # Deltoid (shoulder-cap) routing ramp along the 腕→ひじ axis (t=0 arm head/shoulder
@@ -82,7 +82,7 @@ def _detect_arm_deltoid(obj, meshes, candidates):
             wp = None
             for g in v.groups:
                 nm = idx2name.get(g.group)
-                if nm and g.weight > 0.001:
+                if nm and g.weight > WEIGHT_EPS:
                     if wp is None:
                         wp = mmw @ v.co
                     s = acc.get(nm)
@@ -140,10 +140,9 @@ class OBJECT_OT_transfer_unused_weights(bpy.types.Operator):
             return None
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "请先选中骨架")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         mesh_objects = skinned_meshes(obj)
         if not mesh_objects:
@@ -198,8 +197,7 @@ class OBJECT_OT_transfer_unused_weights(bpy.types.Operator):
             print(f"[Transfer unused] 三角肌按位置分肩/腕: { {k: (v[0], v[1]) for k, v in deltoid_dest.items()} }")
 
         def _add(mesh, dest_name, vidx, wt):
-            tvg = mesh.vertex_groups.get(dest_name) or mesh.vertex_groups.new(name=dest_name)
-            tvg.add([vidx], wt, 'ADD')
+            ensure_vgroup(mesh, dest_name).add([vidx], wt, 'ADD')
 
         total_transferred = 0
         for mesh in mesh_objects:
@@ -211,7 +209,7 @@ class OBJECT_OT_transfer_unused_weights(bpy.types.Operator):
                 n = 0
                 for v in mesh.data.vertices:
                     for g in v.groups:
-                        if g.group == vg.index and g.weight > 0.001:
+                        if g.group == vg.index and g.weight > WEIGHT_EPS:
                             if forced:
                                 sh_name, arm_name, o, ax, L2 = forced
                                 vert_pos = obj.matrix_world @ v.co
@@ -244,14 +242,14 @@ class OBJECT_OT_transfer_unused_weights(bpy.types.Operator):
             ]
         if pelvis_bone_names:
             for mesh in mesh_objects:
-                lb_vg = mesh.vertex_groups.get('下半身') or mesh.vertex_groups.new(name='下半身')
+                lb_vg = ensure_vgroup(mesh, '下半身')
                 for pname in pelvis_bone_names:
                     vg = mesh.vertex_groups.get(pname)
                     if not vg:
                         continue
                     for v in mesh.data.vertices:
                         for g in v.groups:
-                            if g.group == vg.index and g.weight > 0.001:
+                            if g.group == vg.index and g.weight > WEIGHT_EPS:
                                 lb_vg.add([v.index], g.weight, 'ADD')
                                 total_transferred += 1
                                 break

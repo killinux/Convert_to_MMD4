@@ -17,6 +17,8 @@ constraints anymore — mmd_tools owns that, uniformly (req 2 + req 3).
 
 import bpy
 
+from .. import bone_utils
+
 
 def grant_specs():
     """Return (bone_name, source_name, influence, is_tip) for all 付与 relations."""
@@ -70,13 +72,9 @@ class OBJECT_OT_setup_mmd_grants(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        obj = context.active_object
-        if obj and obj.type != 'ARMATURE':
-            obj = next((o for o in bpy.data.objects
-                        if o.type == 'ARMATURE' and 'backup' not in o.name.lower()), None)
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "未找到骨架")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context, fallback=True)
+        if err:
+            return err
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
         n = apply_grants(obj)

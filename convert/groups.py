@@ -4,6 +4,8 @@ import bpy
 from bpy.props import BoolProperty
 from functools import lru_cache
 
+from .. import bone_utils
+
 
 @lru_cache(maxsize=None)
 def load_bone_presets():
@@ -38,10 +40,9 @@ class OBJECT_OT_create_bone_group(bpy.types.Operator):
     use_presets: BoolProperty(name="使用预设分组", default=True)  # type: ignore
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "未选择骨架对象")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
         if self.use_presets and not BONE_GROUP_PRESETS:
             self.report({'ERROR'}, "未找到有效的骨骼分组配置")
             return {'CANCELLED'}

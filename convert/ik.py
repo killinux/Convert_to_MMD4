@@ -5,6 +5,13 @@ from mathutils import Vector
 from math import radians
 from .. import bone_utils
 
+# Knee IK solve depth + limit angles (identical for both legs).
+IK_ITERATIONS = 200
+KNEE_IK_MIN = radians(0)
+KNEE_IK_MAX = radians(180)
+KNEE_LIMIT_MIN = radians(0.5)
+KNEE_LIMIT_MAX = radians(180)
+
 
 def _add_ik(bone, target, subtarget, chain_count, iterations,
             ik_min_x=None, ik_max_x=None, use_ik_limit_x=False,
@@ -50,10 +57,9 @@ class OBJECT_OT_add_ik(bpy.types.Operator):
     bl_label = "Add MMD IK"
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "没有选择骨架对象")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         if context.mode != 'EDIT_ARMATURE':
             bpy.ops.object.mode_set(mode='EDIT')
@@ -86,14 +92,12 @@ class OBJECT_OT_add_ik(bpy.types.Operator):
 
         bpy.ops.object.mode_set(mode='POSE')
         pb = obj.pose.bones
-        _add_ik(pb["左ひざ"], obj, "左足ＩＫ", 2, 200, ik_min_x=radians(0), ik_max_x=radians(180),
-                use_ik_limit_x=True, use_ik_limit_y=True, use_ik_limit_z=True)
-        _add_limit_rotation(pb["左ひざ"], use_limit_x=True, min_x=radians(0.5), max_x=radians(180))
-        _add_ik(pb["右ひざ"], obj, "右足ＩＫ", 2, 200, ik_min_x=radians(0), ik_max_x=radians(180),
-                use_ik_limit_x=True, use_ik_limit_y=True, use_ik_limit_z=True)
-        _add_limit_rotation(pb["右ひざ"], use_limit_x=True, min_x=radians(0.5), max_x=radians(180))
-        _add_ik(pb["左足首"], obj, "左つま先ＩＫ", 1, 200)
-        _add_damped_track(pb["左足首"], obj, "左ひざ")
-        _add_ik(pb["右足首"], obj, "右つま先ＩＫ", 1, 200)
-        _add_damped_track(pb["右足首"], obj, "右ひざ")
+        for side in ("左", "右"):
+            _add_ik(pb[f"{side}ひざ"], obj, f"{side}足ＩＫ", 2, IK_ITERATIONS,
+                    ik_min_x=KNEE_IK_MIN, ik_max_x=KNEE_IK_MAX,
+                    use_ik_limit_x=True, use_ik_limit_y=True, use_ik_limit_z=True)
+            _add_limit_rotation(pb[f"{side}ひざ"], use_limit_x=True,
+                                min_x=KNEE_LIMIT_MIN, max_x=KNEE_LIMIT_MAX)
+            _add_ik(pb[f"{side}足首"], obj, f"{side}つま先ＩＫ", 1, IK_ITERATIONS)
+            _add_damped_track(pb[f"{side}足首"], obj, f"{side}ひざ")
         return {'FINISHED'}

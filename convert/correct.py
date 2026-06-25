@@ -2,6 +2,8 @@
 
 import bpy
 
+from .. import bone_utils
+
 
 class OBJECT_OT_correct_bones(bpy.types.Operator):
     """归正骨骼：创建备份、设置原点并取消动画，如果骨骼原点已在正确位置，则不需要点击"""
@@ -9,10 +11,9 @@ class OBJECT_OT_correct_bones(bpy.types.Operator):
     bl_label = "Correct Bones"
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "没有选择骨架对象")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         scene = context.scene
         upper_body_bone_name = getattr(scene, "upper_body_bone", None)
@@ -23,13 +24,7 @@ class OBJECT_OT_correct_bones(bpy.types.Operator):
             self.report({'ERROR'}, f"未找到上半身骨骼：{upper_body_bone_name}")
             return {'CANCELLED'}
 
-        backup_data = obj.data.copy()
-        backup_data.name = f"{obj.data.name}_backup"
-        backup_obj = bpy.data.objects.new(f"{obj.name}_backup", backup_data)
-        bpy.context.collection.objects.link(backup_obj)
-        backup_obj.matrix_world = obj.matrix_world
-        backup_obj.hide_viewport = True
-        backup_obj.hide_render = True
+        backup_obj = bone_utils.make_armature_backup(obj)
         self.report({'INFO'}, f"已创建骨架备份：{backup_obj.name}")
 
         upper_body_bone_obj = obj.data.bones.get(upper_body_bone_name)

@@ -11,6 +11,7 @@ import bpy
 from mathutils import Vector
 
 from .. import bone_utils
+from ..bone_map_and_group import FINGER_CHAINS
 from .weights.chain import split_chain_weights
 
 
@@ -20,23 +21,17 @@ class OBJECT_OT_complete_missing_bones(bpy.types.Operator):
     bl_label = "Complete Missing Bones"
 
     def _connect_finger_bones(self, edit_bones):
-        finger_chains = [
-            ["左親指０", "左親指１", "左親指２"], ["左人指１", "左人指２", "左人指３"],
-            ["左中指１", "左中指２", "左中指３"], ["左薬指１", "左薬指２", "左薬指３"],
-            ["左小指１", "左小指２", "左小指３"], ["右親指０", "右親指１", "右親指２"],
-            ["右人指１", "右人指２", "右人指３"], ["右中指１", "右中指２", "右中指３"],
-            ["右薬指１", "右薬指２", "右薬指３"], ["右小指１", "右小指２", "右小指３"],
-        ]
-        for chain in finger_chains:
-            if all(b in edit_bones for b in chain):
-                for i in range(len(chain) - 1):
-                    edit_bones[chain[i]].tail = edit_bones[chain[i + 1]].head
+        for side in ("左", "右"):
+            for chain in FINGER_CHAINS:
+                names = [f"{side}{j}" for j in chain]
+                if all(b in edit_bones for b in names):
+                    for i in range(len(names) - 1):
+                        edit_bones[names[i]].tail = edit_bones[names[i + 1]].head
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "没有选择骨架")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
         if context.mode != 'EDIT_ARMATURE':
             bpy.ops.object.mode_set(mode='EDIT')
 

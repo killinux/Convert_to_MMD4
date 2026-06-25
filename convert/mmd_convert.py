@@ -8,6 +8,7 @@ convert_to_mmd_model adds a second → double skinning that explodes the mesh un
 
 import bpy
 
+from .. import bone_utils
 from .weights.common import skinned_meshes
 
 
@@ -18,10 +19,9 @@ class OBJECT_OT_use_mmd_tools_convert(bpy.types.Operator):
     bl_description = "使用mmd_tools插件转换模型格式（需要先安装mmd_tools插件）"
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "未选择骨架对象")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')

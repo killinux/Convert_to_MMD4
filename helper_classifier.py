@@ -13,7 +13,8 @@ Categories:
     other    — unclassified, transfer weights to nearest
 """
 
-from mathutils import Vector
+# |head_local.x| below this counts as "on the body midline" (vs a side helper).
+CENTERLINE_X_EPS = 0.02
 
 
 def classify_helpers(armature_data, skeleton_map):
@@ -67,9 +68,9 @@ def classify_helpers(armature_data, skeleton_map):
         # Pelvis: DIRECT child of center, centered
         if ancestor == center_name and center_name:
             is_direct = bone.parent and bone.parent.name == center_name
-            if is_direct and abs(bone.head_local.x) < 0.02:
+            if is_direct and abs(bone.head_local.x) < CENTERLINE_X_EPS:
                 result[name] = "pelvis"
-            elif abs(bone.head_local.x) >= 0.02:
+            elif abs(bone.head_local.x) >= CENTERLINE_X_EPS:
                 result[name] = "preserve"
             else:
                 result[name] = "other"
@@ -87,7 +88,7 @@ def classify_helpers(armature_data, skeleton_map):
             result[name] = "preserve"
             continue
         if ancestor in spine_names:
-            if abs(bone.head_local.x) >= 0.02:
+            if abs(bone.head_local.x) >= CENTERLINE_X_EPS:
                 result[name] = "preserve"  # breast/chest helper
             else:
                 result[name] = "merge"  # intermediate spine segment — merge to nearest
@@ -96,22 +97,6 @@ def classify_helpers(armature_data, skeleton_map):
         result[name] = "other"
 
     return result
-
-
-def summary(classification):
-    """Print a summary of the classification."""
-    from collections import Counter
-    counts = Counter(classification.values())
-    lines = []
-    for cat in ("mapped", "twist", "pelvis", "preserve", "merge", "control", "ignore", "other"):
-        n = counts.get(cat, 0)
-        if n:
-            names = [k for k, v in classification.items() if v == cat]
-            preview = ", ".join(names[:5])
-            if len(names) > 5:
-                preview += f" ... (+{len(names) - 5})"
-            lines.append(f"  {cat:10s} {n:3d}  {preview}")
-    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------

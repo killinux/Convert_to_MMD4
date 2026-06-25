@@ -16,7 +16,8 @@ reclaimed its forearm side). Constants calibrated to the target PMX, preserved.
 
 import bpy
 
-from .common import skinned_meshes, vgroup_weight, ensure_vgroup, find_main_armature
+from ... import bone_utils
+from .common import skinned_meshes, vgroup_weight, ensure_vgroup
 
 # Palm redistribution along 手首→中指 hand-depth d (0=wrist joint, 1=middle-finger root):
 # d<LO fully kept on 手首, d>HI fully to metacarpals, linear between. Laterally blended
@@ -184,12 +185,9 @@ class OBJECT_OT_fix_palm_weights(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            obj = find_main_armature()
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "未找到骨架")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context, fallback=True)
+        if err:
+            return err
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
         try:

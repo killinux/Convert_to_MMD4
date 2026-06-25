@@ -53,7 +53,7 @@ def unregister():
 
 
 def _get_preset_enum(self, context):
-    presets_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "presets")
+    presets_dir = presets.PRESETS_DIR
     items = []
     if os.path.exists(presets_dir):
         for fn in os.listdir(presets_dir):

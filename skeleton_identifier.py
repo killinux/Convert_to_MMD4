@@ -14,6 +14,8 @@ Algorithm:
 
 from mathutils import Vector
 
+from .bone_map_and_group import mmd_bone_map
+
 
 def identify_skeleton(armature_data):
     """Analyze armature topology and geometry to identify bone roles.
@@ -553,66 +555,10 @@ def clear_cache():
 
 
 def _empty_result():
-    """Return preset dict template with all keys empty."""
-    return {
-        "all_parents_bone": "",
-        "center_bone": "",
-        "groove_bone": "",
-        "hip_bone": "",
-        "upper_body_bone": "",
-        "upper_body1_bone": "",
-        "upper_body2_bone": "",
-        "upper_body3_bone": "",
-        "neck_bone": "",
-        "head_bone": "",
-        "left_shoulder_bone": "",
-        "right_shoulder_bone": "",
-        "left_upper_arm_bone": "",
-        "right_upper_arm_bone": "",
-        "left_lower_arm_bone": "",
-        "right_lower_arm_bone": "",
-        "left_hand_bone": "",
-        "right_hand_bone": "",
-        "lower_body_bone": "",
-        "left_thigh_bone": "",
-        "right_thigh_bone": "",
-        "left_calf_bone": "",
-        "right_calf_bone": "",
-        "left_foot_bone": "",
-        "right_foot_bone": "",
-        "left_toe_bone": "",
-        "right_toe_bone": "",
-        "control_center_bone": "",
-        "left_eye_bone": "",
-        "right_eye_bone": "",
-        "left_thumb_0": "",
-        "left_thumb_1": "",
-        "left_thumb_2": "",
-        "right_thumb_0": "",
-        "right_thumb_1": "",
-        "right_thumb_2": "",
-        "left_index_1": "",
-        "left_index_2": "",
-        "left_index_3": "",
-        "right_index_1": "",
-        "right_index_2": "",
-        "right_index_3": "",
-        "left_middle_1": "",
-        "left_middle_2": "",
-        "left_middle_3": "",
-        "right_middle_1": "",
-        "right_middle_2": "",
-        "right_middle_3": "",
-        "left_ring_1": "",
-        "left_ring_2": "",
-        "left_ring_3": "",
-        "right_ring_1": "",
-        "right_ring_2": "",
-        "right_ring_3": "",
-        "left_pinky_1": "",
-        "left_pinky_2": "",
-        "left_pinky_3": "",
-        "right_pinky_1": "",
-        "right_pinky_2": "",
-        "right_pinky_3": "",
-    }
+    """Return preset dict template with all bone-slot keys empty.
+
+    Keyed off mmd_bone_map so this can never drift from the canonical slot list.
+    (identify_skeleton may additionally write the inserted upper_body1_bone, which
+    has no scene property and is consumed only via .get() — adding it is harmless.)
+    """
+    return {k: "" for k in mmd_bone_map}

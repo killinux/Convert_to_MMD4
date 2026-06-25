@@ -11,53 +11,47 @@ follows via a duplicated armature modifier). Ported from the XPS-fixes module.
 import bpy
 import json
 import math
-import os
 from mathutils import Matrix, Vector
 
-from ..bone_utils import apply_armature_transforms
+from ..bone_utils import apply_armature_transforms, resolve_armature
+from ..bone_map_and_group import FINGER_CHAINS
+from ..presets import preset_path
+from .weights.common import skinned_meshes
 
 
-_CANON_ARM_CACHE = None
-_CANON_FINGER_CACHE = None
+_CANON_CACHE = {}
 
 
-def _presets_path(name):
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(here, "presets", name)
+def _load_canonical(filename, shaper, tag):
+    """Load + cache a bundled canonical-direction JSON, shaped by `shaper(data)`."""
+    if filename in _CANON_CACHE:
+        return _CANON_CACHE[filename]
+    try:
+        with open(preset_path(filename), "r", encoding="utf-8") as f:
+            data = json.load(f)
+        result = shaper(data)
+        _CANON_CACHE[filename] = result
+        return result
+    except Exception as e:
+        print(f"[{tag}] 读取失败: {e}")
+        return None
 
 
 def _load_canonical_arm_dirs():
-    global _CANON_ARM_CACHE
-    if _CANON_ARM_CACHE is not None:
-        return _CANON_ARM_CACHE
-    try:
-        with open(_presets_path("canonical_arm_dirs.json"), "r", encoding="utf-8") as f:
-            data = json.load(f)
+    def shape(data):
         result = {}
         for side in ("L", "R"):
             arm = data["arms"][side]
             result[side] = (Vector(arm["upper_dir"]).normalized(), Vector(arm["fore_dir"]).normalized())
-        _CANON_ARM_CACHE = result
         return result
-    except Exception as e:
-        print(f"[align canonical-arm] 读取失败: {e}")
-        return None
+    return _load_canonical("canonical_arm_dirs.json", shape, "align canonical-arm")
 
 
 def _load_canonical_finger_dirs():
-    global _CANON_FINGER_CACHE
-    if _CANON_FINGER_CACHE is not None:
-        return _CANON_FINGER_CACHE
-    try:
-        with open(_presets_path("canonical_finger_dirs.json"), "r", encoding="utf-8") as f:
-            data = json.load(f)
-        result = {side: {name: Vector(v).normalized() for name, v in data["fingers"][side].items()}
-                  for side in ("L", "R")}
-        _CANON_FINGER_CACHE = result
-        return result
-    except Exception as e:
-        print(f"[align canonical-finger] 读取失败: {e}")
-        return None
+    def shape(data):
+        return {side: {name: Vector(v).normalized() for name, v in data["fingers"][side].items()}
+                for side in ("L", "R")}
+    return _load_canonical("canonical_finger_dirs.json", shape, "align canonical-finger")
 
 
 def _find_arm_chain(obj, side):
@@ -86,12 +80,7 @@ def _bake_pose_delta_to_rest(context, obj, plans, log_tag):
     if not plans:
         return 'FINISHED'
 
-    meshes_with_arm = []
-    for m in bpy.data.objects:
-        if m.type != 'MESH' or m.data.shape_keys:
-            continue
-        if any(mod.type == 'ARMATURE' and mod.object == obj for mod in m.modifiers):
-            meshes_with_arm.append(m)
+    meshes_with_arm = [m for m in skinned_meshes(obj) if not m.data.shape_keys]
 
     created_temp = False
     if not meshes_with_arm:
@@ -160,13 +149,6 @@ def _bake_pose_delta_to_rest(context, obj, plans, log_tag):
     return 'FINISHED'
 
 
-_FINGER_CHAINS = [
-    ("親指０", "親指１", "親指２"), ("人指１", "人指２", "人指３"),
-    ("中指１", "中指２", "中指３"), ("薬指１", "薬指２", "薬指３"),
-    ("小指１", "小指２", "小指３"),
-]
-
-
 class OBJECT_OT_fix_forearm_bend(bpy.types.Operator):
     """L1 修正：把小手臂拉直到与上臂共线，然后烘焙到 rest pose。"""
     bl_idname = "object.fix_forearm_bend"
@@ -175,10 +157,9 @@ class OBJECT_OT_fix_forearm_bend(bpy.types.Operator):
     ANGLE_THRESHOLD_DEG = 2.0
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "请先选中骨架")
-            return {'CANCELLED'}
+        obj, err = resolve_armature(self, context)
+        if err:
+            return err
         if not apply_armature_transforms(context):
             self.report({'ERROR'}, "apply_armature_transforms 失败")
             return {'CANCELLED'}
@@ -267,10 +248,9 @@ class OBJECT_OT_align_arms_to_canonical(bpy.types.Operator):
         return plans
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "请先选中骨架")
-            return {'CANCELLED'}
+        obj, err = resolve_armature(self, context)
+        if err:
+            return err
         if not apply_armature_transforms(context):
             self.report({'ERROR'}, "apply_armature_transforms 失败")
             return {'CANCELLED'}
@@ -305,10 +285,9 @@ class OBJECT_OT_align_fingers_to_canonical(bpy.types.Operator):
     ANGLE_THRESHOLD_DEG = 1.0
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "请先选中骨架")
-            return {'CANCELLED'}
+        obj, err = resolve_armature(self, context)
+        if err:
+            return err
         if not apply_armature_transforms(context):
             self.report({'ERROR'}, "apply_armature_transforms 失败")
             return {'CANCELLED'}
@@ -322,7 +301,7 @@ class OBJECT_OT_align_fingers_to_canonical(bpy.types.Operator):
         plans = []
         for side in ("L", "R"):
             jp = "左" if side == "L" else "右"
-            for chain in _FINGER_CHAINS:
+            for chain in FINGER_CHAINS:
                 conv_root = obj.data.bones.get(f"{jp}{chain[0]}")
                 conv_tip = obj.data.bones.get(f"{jp}{chain[1]}")
                 if not conv_root or not conv_tip:

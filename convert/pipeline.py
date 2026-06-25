@@ -12,7 +12,9 @@ Stage order (the why of each is in its module):
 import bpy
 import time
 
+from .. import bone_utils
 from . import grants
+from .weights.common import find_main_armature, skinned_meshes, WEIGHT_EPS
 
 
 # (step, operator_id, label, critical)
@@ -39,13 +41,6 @@ PIPELINE_POST_D = [
 ]
 
 
-def _find_armature():
-    for o in bpy.data.objects:
-        if o.type == 'ARMATURE' and 'backup' not in o.name.lower():
-            return o
-    return None
-
-
 def _call(op_id, **kwargs):
     parts = op_id.split('.')
     return getattr(getattr(bpy.ops, parts[0]), parts[1])(**kwargs)
@@ -62,10 +57,9 @@ class OBJECT_OT_one_click_convert(bpy.types.Operator):
 
     def execute(self, context):
         t_start = time.time()
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "请先选中骨架")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         results = []
 
@@ -86,7 +80,7 @@ class OBJECT_OT_one_click_convert(bpy.types.Operator):
                 xps_to_mmd_map[xps_name] = mmd_name
 
         for step_num, op_id, label, critical in PIPELINE_PRE_D:
-            arm = obj if (obj and obj.name in bpy.data.objects) else _find_armature()
+            arm = obj if (obj and obj.name in bpy.data.objects) else find_main_armature()
             if arm:
                 context.view_layer.objects.active = arm
                 arm.select_set(True)
@@ -105,7 +99,7 @@ class OBJECT_OT_one_click_convert(bpy.types.Operator):
         self._vg_cleanup(obj, xps_to_mmd_map, results)
 
         for step_num, op_id, label, kwargs, critical in PIPELINE_POST_D:
-            arm = obj if (obj and obj.name in bpy.data.objects) else _find_armature()
+            arm = obj if (obj and obj.name in bpy.data.objects) else find_main_armature()
             if arm:
                 context.view_layer.objects.active = arm
                 arm.select_set(True)
@@ -118,7 +112,7 @@ class OBJECT_OT_one_click_convert(bpy.types.Operator):
                 results.append((step_num, label, f"FAIL: {e}"))
 
         # Single finalize: set every 付与 grant, then build all relays once.
-        arm = obj if (obj and obj.name in bpy.data.objects) else _find_armature()
+        arm = obj if (obj and obj.name in bpy.data.objects) else find_main_armature()
         if arm:
             if context.mode != 'OBJECT':
                 bpy.ops.object.mode_set(mode='OBJECT')
@@ -141,10 +135,9 @@ class OBJECT_OT_one_click_convert(bpy.types.Operator):
 
     def _vg_cleanup(self, obj, xps_to_mmd_map, results):
         """Merge stranded old-name vertex groups into their MMD-renamed counterpart."""
-        arm = obj if (obj and obj.name in bpy.data.objects) else _find_armature()
+        arm = obj if (obj and obj.name in bpy.data.objects) else find_main_armature()
         if not arm or not xps_to_mmd_map:
             return
-        from .weights.common import skinned_meshes
         merged = 0
         for mesh in skinned_meshes(arm):
             for old_name, new_name in xps_to_mmd_map.items():
@@ -158,7 +151,7 @@ class OBJECT_OT_one_click_convert(bpy.types.Operator):
                     continue
                 for v in mesh.data.vertices:
                     for g in v.groups:
-                        if g.group == old_vg.index and g.weight > 0.001:
+                        if g.group == old_vg.index and g.weight > WEIGHT_EPS:
                             new_vg.add([v.index], g.weight, 'ADD')
                             break
                 mesh.vertex_groups.remove(old_vg)

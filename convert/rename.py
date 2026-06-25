@@ -15,18 +15,11 @@ class OBJECT_OT_rename_to_mmd(bpy.types.Operator):
     mmd_bone_map = bone_map_and_group.mmd_bone_map
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "没有选择骨架对象")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
-        backup_data = obj.data.copy()
-        backup_data.name = f"{obj.data.name}_backup"
-        backup_obj = bpy.data.objects.new(f"{obj.name}_backup", backup_data)
-        bpy.context.collection.objects.link(backup_obj)
-        backup_obj.matrix_world = obj.matrix_world
-        backup_obj.hide_viewport = True
-        backup_obj.hide_render = True
+        backup_obj = bone_utils.make_armature_backup(obj)
         self.report({'INFO'}, f"已创建骨架备份: {backup_obj.name} (数据块: {backup_obj.data.name})")
 
         scaled, scale_factor, skeleton_height = bone_utils.check_and_scale_skeleton(obj)

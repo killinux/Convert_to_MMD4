@@ -1,4 +1,4 @@
-from math import radians
+from math import radians, log10, ceil
 import bpy
 DEFAULT_ROLL_VALUES = {
     "全ての親": 0.0, "センター": 0.0, "グルーブ": 0.0, "腰": 0.0, 
@@ -9,21 +9,51 @@ DEFAULT_ROLL_VALUES = {
     "左肩": 0.0, "右肩": 180.0
 }
 
-def create_or_update_bone(edit_bones, name, head_position, tail_position, use_connect=False, parent_name=None, use_deform=True):
-    bone = edit_bones.get(name)
-    if bone:
-        bone.head = head_position
-        bone.tail = tail_position
-        bone.use_connect = use_connect
-        bone.parent = edit_bones.get(parent_name) if parent_name else None
-        bone.use_deform = use_deform
+def resolve_armature(operator, context, fallback=False):
+    """Resolve the armature an operator should act on.
+
+    Returns (armature, None) on success, or (None, {'CANCELLED'}) after the
+    operator reports an error. The active object is used whenever it is an
+    armature (matching every operator's old `obj.type != 'ARMATURE'` guard).
+    With fallback=True, falls back to the scene's main non-backup armature when
+    the active object isn't one.
+    """
+    obj = context.active_object
+    if obj and obj.type == 'ARMATURE':
+        return obj, None
+    if fallback:
+        from .convert.weights.common import find_main_armature
+        arm = find_main_armature()
+        if arm:
+            return arm, None
+        operator.report({'ERROR'}, "未找到骨架")
     else:
-        bone = edit_bones.new(name)
-        bone.head = head_position
-        bone.tail = tail_position
-        bone.use_connect = use_connect
-        bone.parent = edit_bones.get(parent_name) if parent_name else None
-        bone.use_deform = use_deform
+        operator.report({'ERROR'}, "未选择骨架对象")
+    return None, {'CANCELLED'}
+
+
+def make_armature_backup(obj):
+    """Create a hidden, render-disabled backup copy of an armature object.
+
+    Returns the new backup object (the caller decides how to report it).
+    """
+    backup_data = obj.data.copy()
+    backup_data.name = f"{obj.data.name}_backup"
+    backup_obj = bpy.data.objects.new(f"{obj.name}_backup", backup_data)
+    bpy.context.collection.objects.link(backup_obj)
+    backup_obj.matrix_world = obj.matrix_world
+    backup_obj.hide_viewport = True
+    backup_obj.hide_render = True
+    return backup_obj
+
+
+def create_or_update_bone(edit_bones, name, head_position, tail_position, use_connect=False, parent_name=None, use_deform=True):
+    bone = edit_bones.get(name) or edit_bones.new(name)
+    bone.head = head_position
+    bone.tail = tail_position
+    bone.use_connect = use_connect
+    bone.parent = edit_bones.get(parent_name) if parent_name else None
+    bone.use_deform = use_deform
     return bone
 
 
@@ -114,15 +144,13 @@ def check_and_scale_skeleton(obj):
     
     scale_factor = 1.0
     scaled = False
-    
+
     # 检查高度并计算缩放因子
     if skeleton_height > 10:
         # 计算缩放因子：10m→0.1，100m→0.01，类推
-        temp_height = skeleton_height
-        while temp_height > 10:
-            scale_factor *= 0.1
-            temp_height *= 0.1
-        
+        scale_factor = 10 ** -ceil(log10(skeleton_height / 10))
+        scaled = True
+
         # 切换到对象模式
         bpy.ops.object.mode_set(mode='OBJECT')
         # 重置缩放
@@ -132,10 +160,8 @@ def check_and_scale_skeleton(obj):
         # 清除父级
         obj.parent = None
         # 使用apply_armature_transforms应用变换
-        
+
         context = bpy.context
         apply_armature_transforms(context, obj)
 
-
-    
     return scaled, scale_factor, skeleton_height

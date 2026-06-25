@@ -20,8 +20,9 @@ import bpy
 from bpy.props import BoolProperty
 from mathutils import Vector
 
+from .. import bone_utils
 from . import grants
-from .weights.twist import split_twist_weights
+from .weights.twist import split_twist_weights, TWIST_GROUPS
 
 
 def _finalize(obj):
@@ -59,24 +60,17 @@ class OBJECT_OT_add_twist_bone(bpy.types.Operator):
 
     finalize: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
 
-    twist_bones_def = [
-        ("左腕",  ["左腕捩", "左腕捩1", "左腕捩2", "左腕捩3"]),
-        ("左ひじ", ["左手捩", "左手捩1", "左手捩2", "左手捩3"]),
-        ("右腕",  ["右腕捩", "右腕捩1", "右腕捩2", "右腕捩3"]),
-        ("右ひじ", ["右手捩", "右手捩1", "右手捩2", "右手捩3"]),
-    ]
     _POS = {0: 0.80, 1: 0.20, 2: 0.40, 3: 0.60}
     _AXIS_SRC = {"腕捩": ("腕", "ひじ"), "手捩": ("ひじ", "手首")}
 
     def execute(self, context):
-        obj = context.active_object
-        if obj is None or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "请先选择一个骨架对象")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         bpy.ops.object.mode_set(mode='EDIT')
         edit_bones = obj.data.edit_bones
-        for bone_name, twist_names in self.twist_bones_def:
+        for bone_name, twist_names, _ in TWIST_GROUPS:
             if bone_name not in edit_bones:
                 continue
             base_bone = edit_bones[bone_name]
@@ -185,10 +179,9 @@ class OBJECT_OT_add_leg_d_bones(bpy.types.Operator):
     _TOE = [("右足先EX", "右足首D"), ("左足先EX", "左足首D")]
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "请选择一个骨架")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         existing = [b.name for b in obj.data.bones
                     if b.name.endswith('D') and ('足' in b.name or 'ひざ' in b.name)]
@@ -265,10 +258,9 @@ class OBJECT_OT_add_shoulder_p_bones(bpy.types.Operator):
     _UP = Vector((0, 0, 0.08))
 
     def execute(self, context):
-        obj = context.active_object
-        if not obj or obj.type != 'ARMATURE':
-            self.report({'ERROR'}, "请选择一个骨架")
-            return {'CANCELLED'}
+        obj, err = bone_utils.resolve_armature(self, context)
+        if err:
+            return err
 
         if any('肩P' in b.name for b in obj.data.bones):
             self.report({'INFO'}, "已经存在肩P骨骼，跳过操作")

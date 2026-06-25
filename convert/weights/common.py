@@ -10,6 +10,11 @@ read: every weight module imports these and only adds its own policy.
 import bpy
 
 
+# Vertex-group weights at or below this are treated as "no real influence"
+# (used when deciding whether a bone still carries weight worth transferring).
+WEIGHT_EPS = 1e-3
+
+
 def find_main_armature():
     """Return the active non-backup armature in the scene, or None.
 
@@ -47,31 +52,6 @@ def vgroup_weight(vertex, group_index):
         if g.group == group_index:
             return g.weight
     return 0.0
-
-
-def bone_axis_world(arm, head_name, tail_name):
-    """Return (origin_world, axis_world, length_sq) for the segment head→tail.
-
-    `head_name`/`tail_name` are bone names; the axis runs from the first bone's
-    head to the second bone's head (the convention every arm/leg split uses).
-    Returns None if either bone is missing or the segment is degenerate.
-    """
-    a = arm.data.bones.get(head_name)
-    b = arm.data.bones.get(tail_name)
-    if not a or not b:
-        return None
-    mw = arm.matrix_world
-    o = mw @ a.head_local
-    axis = (mw @ b.head_local) - o
-    l2 = axis.length_squared
-    if l2 < 1e-9:
-        return None
-    return o, axis, l2
-
-
-def axis_param(point_world, origin, axis, length_sq):
-    """Projection parameter t of a world point onto a bone axis (0=head, 1=tail)."""
-    return (point_world - origin).dot(axis) / length_sq
 
 
 def ensure_vgroup(mesh, name):
