@@ -12,9 +12,9 @@
 打开 `vmd_compare_test.py` → Run Script。
 
 **C. 作为插件子模块**
-插件已装到 `scripts/addons/Convert_to_MMD2/` 时：
+插件已装到 `scripts/addons/Convert_to_MMD4/` 时：
 ```python
-import Convert_to_MMD2.test.vmd_compare_test as t
+import Convert_to_MMD4.test.vmd_compare_test as t
 t.run()
 ```
 

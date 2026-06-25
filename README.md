@@ -32,7 +32,7 @@
 ## 目录结构
 
 ```
-Convert_to_MMD2/
+Convert_to_MMD4/
 ├─ __init__.py / ui.py / presets.py        注册 / 精简面板 / 槽位填充
 ├─ bone_map_and_group.py · bone_utils.py
 │  skeleton_identifier.py · helper_classifier.py
@@ -59,7 +59,7 @@ Convert_to_MMD2/
 
 ## 安装
 
-1. 把 `Convert_to_MMD2` 目录放进 Blender 的 `scripts/addons/`（或打包成 zip 后从偏好设置安装）。
+1. 把 `Convert_to_MMD4` 目录放进 Blender 的 `scripts/addons/`（或打包成 zip 后从偏好设置安装）。
 2. 偏好设置 → 插件，启用 **Convert to MMD 2**。
 3. 视图右侧栏出现 **Convert to MMD** 面板。
 
