@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Convert to MMD 2 — XPS/XNALara 骨架一键转 MMD 的 Blender 插件(骨骼管理引擎重构版)。
+Convert to MMD 4 — XPS/XNALara 骨架一键转 MMD 的 Blender 插件(骨骼管理引擎重构版)。
 
 ## 测试约定
 
